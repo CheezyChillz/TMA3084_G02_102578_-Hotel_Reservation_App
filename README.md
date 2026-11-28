@@ -1,6 +1,6 @@
-# lesson_08_widgets
+# Hotel Reservation App
 
-A new Flutter project.
+![Flutter CI](https://github.com/CheezyChillz/TMA3084_G02_102578_-Hotel_Reservation_App/actions/workflows/ci.yml/badge.svg)
 
 ## Getting Started
 
