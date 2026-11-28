@@ -1,0 +1,20 @@
+name: lesson_08_widgets
+description: "TMA3084 Group 02, Lab 06 Lesson 08 Part 2: every widget example from slides 7 to 42, one runnable file per slide group."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  # Flutter 3.38 ships with Dart 3.10. Slide 17 (RadioGroup) needs Flutter 3.35
+  # and slide 41 (SnackBar persist) needs Flutter 3.38.
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
