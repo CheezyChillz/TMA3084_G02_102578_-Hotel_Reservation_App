@@ -3,11 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:free_map/free_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'location_service.dart';
 
 class HotelMapScreen extends StatefulWidget {
-  const HotelMapScreen({super.key});
+  const HotelMapScreen({super.key, this.hotelsStream, this.onMoveMap});
+
+  /// Optional stream override for tests or alternate data sources.
+  final Stream<List<HotelPin>>? hotelsStream;
+
+  /// Optional map movement callback for widget tests.
+  final void Function(LatLng center, double zoom)? onMoveMap;
 
   @override
   State<HotelMapScreen> createState() => _HotelMapScreenState();
@@ -29,7 +36,7 @@ class _HotelMapScreenState extends State<HotelMapScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _mapController.move(_fcsitCenter, 15.0);
+        _moveMap(_fcsitCenter, 15.0);
       }
     });
   }
@@ -83,10 +90,7 @@ class _HotelMapScreenState extends State<HotelMapScreen> {
       final position = await fetchCurrentLocation();
       final nearest = findNearestHotel(position, hotels);
 
-      _mapController.move(
-        LatLng(position.latitude, position.longitude),
-        15.0,
-      );
+      _mapController.move(LatLng(position.latitude, position.longitude), 15.0);
 
       setState(() {
         _userPosition = position;
@@ -116,15 +120,31 @@ class _HotelMapScreenState extends State<HotelMapScreen> {
   }
 
   void _centerOnFcsit() {
-    _mapController.move(_fcsitCenter, 15.0);
+    _moveMap(_fcsitCenter, 15.0);
+  }
+
+  void _moveMap(LatLng center, double zoom) {
+    final onMoveMap = widget.onMoveMap;
+    if (onMoveMap != null) {
+      onMoveMap(center, zoom);
+    } else {
+      _mapController.move(center, zoom);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('hotels').snapshots(),
+    final hotelsStream =
+        widget.hotelsStream ??
+        FirebaseFirestore.instance
+            .collection('hotels')
+            .snapshots()
+            .map((snapshot) => _parseHotels(snapshot.docs));
+
+    return StreamBuilder<List<HotelPin>>(
+      stream: hotelsStream,
       builder: (context, snapshot) {
-        final hotels = snapshot.hasData ? _parseHotels(snapshot.data!.docs) : <HotelPin>[];
+        final hotels = snapshot.data ?? <HotelPin>[];
 
         final markers = <Marker>[
           // FCSIT reference marker (1.46829, 110.42905)
@@ -200,7 +220,9 @@ class _HotelMapScreenState extends State<HotelMapScreen> {
               ),
               IconButton(
                 tooltip: 'Locate me and find nearest hotel',
-                onPressed: _isLocating ? null : () => _locateAndFindNearest(hotels),
+                onPressed: _isLocating
+                    ? null
+                    : () => _locateAndFindNearest(hotels),
                 icon: const Icon(Icons.my_location),
               ),
             ],
@@ -212,7 +234,8 @@ class _HotelMapScreenState extends State<HotelMapScreen> {
                 urlTemplate: _tileUrlTemplate,
                 markers: markers,
               ),
-              if (snapshot.connectionState == ConnectionState.waiting && hotels.isEmpty)
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  hotels.isEmpty)
                 const Positioned(
                   top: 12,
                   right: 12,
@@ -241,7 +264,9 @@ class _HotelMapScreenState extends State<HotelMapScreen> {
                       child: Row(
                         children: [
                           Icon(
-                            _isErrorMessage ? Icons.location_disabled : Icons.near_me,
+                            _isErrorMessage
+                                ? Icons.location_disabled
+                                : Icons.near_me,
                             color: _isErrorMessage
                                 ? Theme.of(context).colorScheme.onErrorContainer
                                 : Theme.of(context).colorScheme.primary,
@@ -253,7 +278,9 @@ class _HotelMapScreenState extends State<HotelMapScreen> {
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: _isErrorMessage
-                                    ? Theme.of(context).colorScheme.onErrorContainer
+                                    ? Theme.of(
+                                        context,
+                                      ).colorScheme.onErrorContainer
                                     : null,
                               ),
                             ),

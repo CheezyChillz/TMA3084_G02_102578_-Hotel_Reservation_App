@@ -2,11 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_reservation_app_102578/booking_form_page.dart';
 
-Future<void> pumpForm(WidgetTester tester) async {
+Future<void> pumpForm(
+  WidgetTester tester, {
+  bool allowReservation = false,
+}) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const MaterialApp(home: BookingFormPage()));
+  await tester.pumpWidget(
+    MaterialApp(
+      home: BookingFormPage(
+        accountAction: const SizedBox.shrink(),
+        reservationHandler:
+            allowReservation ? () async {} : null,
+      ),
+    ),
+  );
 }
 
 Finder field(String label) => find.widgetWithText(TextFormField, label);
@@ -49,7 +60,7 @@ void main() {
 
   testWidgets('AC4: valid booking opens the Choose Your Room screen',
       (tester) async {
-    await pumpForm(tester);
+    await pumpForm(tester, allowReservation: true);
 
     await tester.enterText(field('Guest name'), 'Ali Hassan');
     await tester.enterText(field('Phone number'), '0123456789');

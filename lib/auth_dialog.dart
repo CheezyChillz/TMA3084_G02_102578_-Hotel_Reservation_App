@@ -2,7 +2,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'validators.dart';
 
-Future<void> showEmailAuthDialog(BuildContext context) async {
+typedef EmailPasswordHandler =
+    Future<void> Function(String email, String password);
+
+Future<void> showEmailAuthDialog(
+  BuildContext context, {
+  EmailPasswordHandler? signIn,
+  EmailPasswordHandler? register,
+}) async {
   final formKey = GlobalKey<FormState>();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -33,15 +40,23 @@ Future<void> showEmailAuthDialog(BuildContext context) async {
               final password = passwordController.text.trim();
 
               if (isRegister) {
-                await FirebaseAuth.instance.createUserWithEmailAndPassword(
-                  email: email,
-                  password: password,
-                );
+                if (register != null) {
+                  await register(email, password);
+                } else {
+                  await FirebaseAuth.instance.createUserWithEmailAndPassword(
+                    email: email,
+                    password: password,
+                  );
+                }
               } else {
-                await FirebaseAuth.instance.signInWithEmailAndPassword(
-                  email: email,
-                  password: password,
-                );
+                if (signIn != null) {
+                  await signIn(email, password);
+                } else {
+                  await FirebaseAuth.instance.signInWithEmailAndPassword(
+                    email: email,
+                    password: password,
+                  );
+                }
               }
 
               if (dialogContext.mounted) {

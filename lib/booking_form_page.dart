@@ -10,7 +10,15 @@ import 'gemini_qa_page.dart';
 import 'hotel_map_screen.dart';
 
 class BookingFormPage extends StatefulWidget {
-  const BookingFormPage({super.key});
+  const BookingFormPage({
+    super.key,
+    this.accountAction,
+    this.reservationHandler,
+  });
+
+  /// Optional overrides used by widget tests or alternate app shells.
+  final Widget? accountAction;
+  final Future<void> Function()? reservationHandler;
 
   @override
   State<BookingFormPage> createState() => _BookingFormPageState();
@@ -63,6 +71,23 @@ class _BookingFormPageState extends State<BookingFormPage> {
     });
     if (!formIsValid || dateError != null || policyError != null) return;
 
+    final checkInDate = _checkIn!;
+    final checkInText = MaterialLocalizations.of(
+      context,
+    ).formatShortDate(checkInDate);
+
+    final reservationHandler = widget.reservationHandler;
+    if (reservationHandler != null) {
+      setState(() => _saving = true);
+      try {
+        await reservationHandler();
+        if (mounted) _openRoomList(checkInText);
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
+
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -77,9 +102,6 @@ class _BookingFormPageState extends State<BookingFormPage> {
     setState(() => _saving = true);
     final guest = _nameController.text.trim();
     final phone = _phoneController.text.trim();
-    final checkInDate = _checkIn!;
-    final checkInText =
-        MaterialLocalizations.of(context).formatShortDate(checkInDate);
 
     try {
       await FirebaseFirestore.instance.collection('reservations').add({
@@ -105,16 +127,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
         ),
       );
 
-      Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => RoomListPage(
-            preferred: _room,
-            guests: _guests.round(),
-            checkIn: checkInText,
-          ),
-        ),
-      );
+      _openRoomList(checkInText);
     } on FirebaseException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -125,6 +138,19 @@ class _BookingFormPageState extends State<BookingFormPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  void _openRoomList(String checkInText) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RoomListPage(
+          preferred: _room,
+          guests: _guests.round(),
+          checkIn: checkInText,
+        ),
+      ),
+    );
   }
 
   String get _roomLabel {
@@ -161,9 +187,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute<void>(
-                  builder: (_) => const GeminiQaPage(),
-                ),
+                MaterialPageRoute<void>(builder: (_) => const GeminiQaPage()),
               );
             },
           ),
@@ -173,32 +197,33 @@ class _BookingFormPageState extends State<BookingFormPage> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const HotelMapScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const HotelMapScreen()),
               );
             },
           ),
-          StreamBuilder<User?>(
-            stream: FirebaseAuth.instance.authStateChanges(),
-            builder: (context, snapshot) {
-              final user = snapshot.data;
-              if (user == null) {
-                return TextButton(
-                  onPressed: () => showEmailAuthDialog(context),
-                  child: const Text(
-                    'Sign In',
-                    style: TextStyle(color: Colors.white),
-                  ),
+          if (widget.accountAction != null)
+            widget.accountAction!
+          else
+            StreamBuilder<User?>(
+              stream: FirebaseAuth.instance.authStateChanges(),
+              builder: (context, snapshot) {
+                final user = snapshot.data;
+                if (user == null) {
+                  return TextButton(
+                    onPressed: () => showEmailAuthDialog(context),
+                    child: const Text(
+                      'Sign In',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  );
+                }
+                return IconButton(
+                  tooltip: 'Sign out (${user.email ?? user.uid})',
+                  icon: const Icon(Icons.logout),
+                  onPressed: () => FirebaseAuth.instance.signOut(),
                 );
-              }
-              return IconButton(
-                tooltip: 'Sign out (${user.email ?? user.uid})',
-                icon: const Icon(Icons.logout),
-                onPressed: () => FirebaseAuth.instance.signOut(),
-              );
-            },
-          ),
+              },
+            ),
         ],
       ),
       body: SingleChildScrollView(
@@ -278,8 +303,9 @@ class _BookingFormPageState extends State<BookingFormPage> {
                         label: Text(
                           _checkIn == null
                               ? 'Choose check-in date'
-                              : MaterialLocalizations.of(context)
-                                  .formatShortDate(_checkIn!),
+                              : MaterialLocalizations.of(
+                                  context,
+                                ).formatShortDate(_checkIn!),
                         ),
                       ),
                       AnimatedSwitcher(
@@ -295,7 +321,10 @@ class _BookingFormPageState extends State<BookingFormPage> {
                             ? const SizedBox.shrink()
                             : Padding(
                                 key: ValueKey(_dateError),
-                                padding: const EdgeInsets.only(top: 8, left: 12),
+                                padding: const EdgeInsets.only(
+                                  top: 8,
+                                  left: 12,
+                                ),
                                 child: Text(_dateError!, style: errorStyle),
                               ),
                       ),
