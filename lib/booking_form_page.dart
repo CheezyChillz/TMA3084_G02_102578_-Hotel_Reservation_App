@@ -1,7 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import 'auth_dialog.dart';
 import 'room_list_page.dart';
 import 'room_type.dart';
 import 'validators.dart';
+import 'gemini_qa_page.dart';
 
 class BookingFormPage extends StatefulWidget {
   const BookingFormPage({super.key});
@@ -20,6 +25,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
   RoomPreference _room = RoomPreference.double;
   bool _breakfast = false;
   bool _accepted = false;
+  bool _saving = false;
   String? _dateError;
   String? _policyError;
 
@@ -45,7 +51,8 @@ class _BookingFormPageState extends State<BookingFormPage> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_saving) return;
     final formIsValid = _formKey.currentState!.validate();
     final dateError = validateCheckIn(_checkIn);
     final policyError = validateAgreement(_accepted);
@@ -55,28 +62,68 @@ class _BookingFormPageState extends State<BookingFormPage> {
     });
     if (!formIsValid || dateError != null || policyError != null) return;
 
-    final guest = _nameController.text.trim();
-    final checkInText =
-        MaterialLocalizations.of(context).formatShortDate(_checkIn!);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xFF1E293B),
-        behavior: SnackBarBehavior.floating,
-        content: Text('Booking saved for $guest'),
-      ),
-    );
-
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => RoomListPage(
-          preferred: _room,
-          guests: _guests.round(),
-          checkIn: checkInText,
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in first before making a reservation.'),
         ),
-      ),
-    );
+      );
+      await showEmailAuthDialog(context);
+      return;
+    }
+
+    setState(() => _saving = true);
+    final guest = _nameController.text.trim();
+    final phone = _phoneController.text.trim();
+    final checkInDate = _checkIn!;
+    final checkInText =
+        MaterialLocalizations.of(context).formatShortDate(checkInDate);
+
+    try {
+      await FirebaseFirestore.instance.collection('reservations').add({
+        'guestName': guest,
+        'phoneNumber': phone,
+        'checkInDate': Timestamp.fromDate(checkInDate),
+        'checkInLabel': checkInText,
+        'guests': _guests.round(),
+        'roomType': _room.name,
+        'breakfastIncluded': _breakfast,
+        'policyAccepted': _accepted,
+        'userId': user.uid,
+        'userEmail': user.email,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF1E293B),
+          behavior: SnackBarBehavior.floating,
+          content: Text('Booking saved for $guest'),
+        ),
+      );
+
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => RoomListPage(
+            preferred: _room,
+            guests: _guests.round(),
+            checkIn: checkInText,
+          ),
+        ),
+      );
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not save reservation: ${e.message ?? e.code}'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   String get _roomLabel {
@@ -104,7 +151,43 @@ class _BookingFormPageState extends State<BookingFormPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Book a Room')),
+      appBar: AppBar(
+        title: const Text('Book a Room'),
+        actions: [
+          IconButton(
+            tooltip: 'Gemini Q&A',
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const GeminiQaPage(),
+                ),
+              );
+            },
+          ),
+          StreamBuilder<User?>(
+            stream: FirebaseAuth.instance.authStateChanges(),
+            builder: (context, snapshot) {
+              final user = snapshot.data;
+              if (user == null) {
+                return TextButton(
+                  onPressed: () => showEmailAuthDialog(context),
+                  child: const Text(
+                    'Sign In',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                );
+              }
+              return IconButton(
+                tooltip: 'Sign out (${user.email ?? user.uid})',
+                icon: const Icon(Icons.logout),
+                onPressed: () => FirebaseAuth.instance.signOut(),
+              );
+            },
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -377,9 +460,18 @@ class _BookingFormPageState extends State<BookingFormPage> {
                       ),
                       const SizedBox(height: 6),
                       FilledButton.icon(
-                        onPressed: _submit,
-                        icon: const Icon(Icons.check_circle_outline),
-                        label: const Text('Reserve'),
+                        onPressed: _saving ? null : _submit,
+                        icon: _saving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.check_circle_outline),
+                        label: Text(_saving ? 'Saving...' : 'Reserve'),
                       ),
                     ],
                   ),
