@@ -2,16 +2,9 @@
 
 ![Flutter CI](https://github.com/CheezyChillz/TMA3084_G02_102578_-Hotel_Reservation_App/actions/workflows/ci.yml/badge.svg)
 
-## Getting Started
 
-This project is a starting point for a Flutter application.
+## Release Workflow (v1.0.0)
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Push a semantic tag such as v1.0.0 (git tag v1.0.0 && git push origin v1.0.0) after tests pass to trigger the GitHub Actions release job.
+Configure KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD, KEY_ALIAS, and MAPTILER_URL_TEMPLATE in repository Actions secrets (never commit keys or .env).
+Once the workflow succeeds, download the signed APK and AAB artifacts from the GitHub Releases page under v1.0.0.
