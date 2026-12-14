@@ -1,24 +1,25 @@
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'booking_form_page.dart';
 import 'firebase_options.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   if (!kIsWeb) {
     await FirebaseAppCheck.instance.activate(
       providerAndroid: AndroidDebugProvider(),
       providerApple: AppleDebugProvider(),
     );
   }
+  // The .env file only overrides optional map settings. Do not prevent the
+  // booking form from starting if the asset is unavailable (e.g. on web).
+  await dotenv.load(fileName: ".env", isOptional: true);
   runApp(const HotelReservationApp());
 }
-
 
 class HotelReservationApp extends StatelessWidget {
   const HotelReservationApp({super.key});

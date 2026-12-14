@@ -7,6 +7,7 @@ import 'room_list_page.dart';
 import 'room_type.dart';
 import 'validators.dart';
 import 'gemini_qa_page.dart';
+import 'hotel_map_screen.dart';
 
 class BookingFormPage extends StatefulWidget {
   const BookingFormPage({super.key});
@@ -162,6 +163,18 @@ class _BookingFormPageState extends State<BookingFormPage> {
                 context,
                 MaterialPageRoute<void>(
                   builder: (_) => const GeminiQaPage(),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Open hotel map',
+            icon: const Icon(Icons.map),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const HotelMapScreen(),
                 ),
               );
             },
